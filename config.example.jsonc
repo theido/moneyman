@@ -2,6 +2,8 @@
   // Example configuration file for Moneyman
   // You can use this as a template for MONEYMAN_CONFIG_PATH
   // This file supports JSON with Comments (JSONC)
+  // String values can reference environment variables, for example
+  // "password": "${BANK_PASSWORD}". The variable must be set when the app starts.
 
   "accounts": [
     // Add your account credentials here

@@ -1,5 +1,5 @@
 import debug from "debug";
-import { createLogger } from "./logger.js";
+import { createLogger, logToPublicLog } from "./logger.js";
 import { loggerContextStore } from "./asyncContext.js";
 
 jest.unmock("./logger.js");
@@ -76,5 +76,34 @@ describe("debug logger thread scopes", () => {
     expect(output()).toContain("[main]");
     expect(output()).toContain("included");
     expect(output()).not.toContain("excluded");
+  });
+});
+
+describe("logToPublicLog", () => {
+  it("falls back to stdout without logging an unavailable terminal as an error", () => {
+    const fs = require("fs") as typeof import("fs");
+    const previousDebug = debug.disable();
+    debug.enable("moneyman:*");
+    const exists = jest.spyOn(fs, "existsSync").mockReturnValue(true);
+    const write = jest.spyOn(fs, "writeFileSync").mockImplementation(() => {
+      throw Object.assign(new Error("no controlling terminal"), {
+        code: "ENXIO",
+      });
+    });
+    const output = jest.spyOn(console, "log").mockImplementation(() => {});
+    const debugOutput = jest.spyOn(debug, "log").mockImplementation(() => {});
+
+    try {
+      logToPublicLog("Scraping ended");
+
+      expect(output).toHaveBeenCalledWith("Scraping ended");
+      expect(debugOutput).not.toHaveBeenCalled();
+    } finally {
+      exists.mockRestore();
+      write.mockRestore();
+      output.mockRestore();
+      debugOutput.mockRestore();
+      debug.enable(previousDebug);
+    }
   });
 });

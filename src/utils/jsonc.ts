@@ -39,5 +39,32 @@ export function parseJsoncConfig(jsoncString: string): Record<string, unknown> {
     throw new Error("JSONC config must be an object");
   }
 
-  return result as Record<string, unknown>;
+  return resolveEnvironmentVariables(result) as Record<string, unknown>;
+}
+
+function resolveEnvironmentVariables(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.replace(
+      /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g,
+      (_, name: string) => {
+        const replacement = process.env[name];
+        if (replacement === undefined) {
+          throw new Error(`Environment variable ${name} is not set`);
+        }
+        return replacement;
+      },
+    );
+  }
+  if (Array.isArray(value)) {
+    return value.map(resolveEnvironmentVariables);
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        resolveEnvironmentVariables(item),
+      ]),
+    );
+  }
+  return value;
 }

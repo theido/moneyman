@@ -55,7 +55,9 @@ export function logToPublicLog(
         return;
       }
     } catch (error) {
-      logger(error);
+      if ((error as NodeJS.ErrnoException).code !== "ENXIO") {
+        logger(error);
+      }
     }
   }
   console.log(message);
