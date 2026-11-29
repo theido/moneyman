@@ -77,6 +77,9 @@ jobs:
           docker run --rm
           -e MONEYMAN_CONFIG
           -e MONEYMAN_CONFIG_SECRET
+          -e CC_MAX_PASSWORD
+          -e CC_VISA_CAL_PASSWORD
+          -e CC_VISA_CAL_2_PASSWORD
           -e DEBUG
           -e TZ
           -e SEND_NEW_CONFIG_TO_TG
@@ -85,6 +88,9 @@ jobs:
         env:
           MONEYMAN_CONFIG: ${{ secrets.MONEYMAN_CONFIG }}
           MONEYMAN_CONFIG_SECRET: ${{ secrets.MONEYMAN_CONFIG_SECRET }}
+          CC_MAX_PASSWORD: ${{ secrets.CC_MAX_PASSWORD }}
+          CC_VISA_CAL_PASSWORD: ${{ secrets.CC_VISA_CAL_PASSWORD }}
+          CC_VISA_CAL_2_PASSWORD: ${{ secrets.CC_VISA_CAL_2_PASSWORD }}
           DEBUG: ${{ github.event.inputs.DEBUG || '' }}
           TZ: "Asia/Jerusalem"
           SEND_NEW_CONFIG_TO_TG: ${{ github.event.inputs.sendNewConfigToTg }}
