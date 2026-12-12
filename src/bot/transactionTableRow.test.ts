@@ -1,4 +1,4 @@
-import { tableRow } from "./transactionTableRow.js";
+import { TableHeaders, tableRow } from "./transactionTableRow.js";
 import { TransactionRow } from "../types.js";
 import { CompanyTypes } from "israeli-bank-scrapers";
 import { TransactionStatuses } from "israeli-bank-scrapers/lib/transactions.js";
@@ -31,7 +31,29 @@ const createMockTransactionRow = (
 });
 
 describe("transactionTableRow", () => {
+  it("declares the processedDate export column", () => {
+    expect(TableHeaders).toContain("processedDate");
+  });
+
   describe("tableRow", () => {
+    it("exports the processing date separately from the transaction date", () => {
+      const tx = createMockTransactionRow({
+        date: "2026-01-28",
+        processedDate: "2026-01-30",
+      });
+
+      expect(tableRow(tx)).toMatchObject({
+        date: "28/01/2026",
+        processedDate: "30/01/2026",
+      });
+    });
+
+    it("leaves the processing date blank when it is unavailable", () => {
+      const tx = createMockTransactionRow({ processedDate: "" });
+
+      expect(tableRow(tx)).toHaveProperty("processedDate", "");
+    });
+
     it("should use tx.hash when transactionHashType is not 'moneyman'", () => {
       const mockTransaction = createMockTransactionRow({
         hash: "test-hash",
