@@ -51,6 +51,7 @@ export async function scrapeAccounts(
     onTiming?: RunnerHooks["onTiming"];
   } = {},
 ) {
+  const scrapedAt = new Date().toISOString();
   const start = performance.now();
 
   logger(`scraping %d accounts`, accounts.length);
@@ -103,12 +104,14 @@ export async function scrapeAccounts(
                   startDate,
                   companyId,
                   futureMonthsToScrape: futureMonths,
-                  storeFailureScreenShotPath:
-                    getFailureScreenShotPath(companyId),
+                  storeFailureScreenShotPath: getFailureScreenShotPath(
+                    timing.name,
+                  ),
                   additionalTransactionInformation,
                   includeRawTransaction,
                   ...scraperOptions,
                 },
+                scrapedAt,
                 async (message, append = false) => {
                   status[i] = append ? `${status[i]} ${message}` : message;
                   return scrapeStatusChanged?.(status);
@@ -184,16 +187,18 @@ function getStats(results: Array<AccountScrapeResult>) {
 async function scrapeAccount(
   account: AccountConfig,
   scraperOptions: ScraperOptions,
+  scrapedAt: string,
   setStatusMessage: (message: string, append?: boolean) => Promise<void>,
   requestOtpCode?: OtpRequest,
 ) {
   logger(`scraping started`);
 
   const scraperStart = performance.now();
+  const label = scrapeLabel(account);
   const result = await getAccountTransactions(
     account,
     scraperOptions,
-    (cid, step) => setStatusMessage(`[${cid}] ${step}`),
+    (_companyId, step) => setStatusMessage(`[${label}] ${step}`),
     requestOtpCode,
   );
 
@@ -202,6 +207,7 @@ async function scrapeAccount(
   await setStatusMessage(`, took ${duration.toFixed(1)}s`, true);
 
   return {
+    scrapedAt,
     companyId: account.companyId,
     scrapeId: account.scrapeId,
     result,

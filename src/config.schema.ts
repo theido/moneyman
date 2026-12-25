@@ -132,6 +132,8 @@ export const StorageSchema = z
   .default({ localJson: { enabled: true } });
 
 // Options schemas
+export const ScraperConcurrencySchema = z.number().int().min(1).max(10);
+
 export const ScrapingOptionsSchema = z.object({
   /** Select scrapeId labels; legacy company IDs are used only when no label matches. Empty means all. */
   accountsToScrape: z.array(z.string()).optional(),
@@ -143,7 +145,7 @@ export const ScrapingOptionsSchema = z.object({
   hiddenDeprecations: z.array(z.string()).default([]),
   puppeteerExecutablePath: z.string().optional(),
   headless: z.boolean().default(true),
-  maxParallelScrapers: z.number().min(1).max(10).default(1),
+  maxParallelScrapers: ScraperConcurrencySchema.default(1),
   domainTracking: z.boolean().default(false),
 });
 
@@ -178,6 +180,14 @@ export const NotificationOptionsSchema = z.object({
        * @default true
        */
       sendLogFileToTelegram: z.boolean().optional().default(true),
+      /**
+       * Whether to send failure screenshots as native Telegram photos.
+       * Sent only for logins whose scrape failed, independently
+       * of `sendReportFileToTelegram` (screenshots are still embedded in the
+       * HTML report when that is enabled).
+       * @default false
+       */
+      sendFailureScreenshotsToTelegram: z.boolean().optional(),
       /**
        * Minimum time in milliseconds between edits of the status message.
        * Values below 250 are raised to 250 to stay within Telegram's rate limits.

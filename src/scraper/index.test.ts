@@ -4,6 +4,7 @@ import { CompanyTypes } from "israeli-bank-scrapers";
 import { scrapeAccounts } from "./index.js";
 import { createBrowser, createSecureBrowserContext } from "./browser.js";
 import { getAccountTransactions } from "./scrape.js";
+import { getFailureScreenShotPath } from "../utils/failureScreenshot.js";
 import type { RunTiming, ScraperConfig } from "../types.js";
 
 jest.mock("./browser.js", () => ({
@@ -45,6 +46,95 @@ describe("scraper runtime browser lifecycle", () => {
   });
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("captures one timestamp at scrape start, even when accounts finish after midnight", async () => {
+    jest.useFakeTimers();
+    try {
+      const startedAt = new Date(2026, 0, 30, 23, 59);
+      jest.setSystemTime(startedAt);
+      jest.mocked(getAccountTransactions).mockImplementation(async () => {
+        jest.setSystemTime(new Date(2026, 0, 31, 0, 1));
+        return { success: true, accounts: [] };
+      });
+      const results = await scrapeAccounts(
+        { ...config, accounts: [config.accounts[0], config.accounts[0]] },
+        initDomainTracking,
+      );
+      expect(results.map(({ scrapedAt }) => scrapedAt)).toEqual([
+        startedAt.toISOString(),
+        startedAt.toISOString(),
+      ]);
+
+      const nextResults = await scrapeAccounts(config, initDomainTracking);
+      expect(nextResults[0].scrapedAt).toBe(
+        new Date(2026, 0, 31, 0, 1).toISOString(),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("requests screenshot paths using each login timing name", async () => {
+    await scrapeAccounts(
+      {
+        ...config,
+        accounts: [
+          { ...config.accounts[0], scrapeId: "home" },
+          { ...config.accounts[0], scrapeId: "cards" },
+          config.accounts[0],
+        ],
+      },
+      initDomainTracking,
+    );
+    expect(jest.mocked(getFailureScreenShotPath).mock.calls).toEqual([
+      ["hapoalim · home"],
+      ["hapoalim · cards"],
+      ["hapoalim"],
+    ]);
+  });
+
+  it("labels simultaneous accounts of one provider by their scrape ids", async () => {
+    // Pin the clock: the final status appends the run's duration, so a stall
+    // during the run would otherwise change the expected suffix.
+    jest.useFakeTimers();
+    try {
+      jest
+        .mocked(getAccountTransactions)
+        .mockImplementation(async (_account, _options, onProgress) => {
+          onProgress("hapoalim", "LOGGING_IN");
+          return { success: true, accounts: [] };
+        });
+      const statuses: Array<string[]> = [];
+      await scrapeAccounts(
+        {
+          ...config,
+          accounts: [
+            { ...config.accounts[0], scrapeId: "home" },
+            { ...config.accounts[0], scrapeId: "cards" },
+            config.accounts[0],
+          ],
+          parallelScrapers: 3,
+        },
+        initDomainTracking,
+        async (status) => {
+          statuses.push([...status]);
+        },
+      );
+      expect(statuses[0]).toEqual(["[hapoalim · home] LOGGING_IN"]);
+      expect(statuses).toContainEqual([
+        "[hapoalim · home] LOGGING_IN",
+        "[hapoalim · cards] LOGGING_IN",
+        "[hapoalim] LOGGING_IN",
+      ]);
+      expect(statuses.at(-1)).toEqual([
+        "[hapoalim · home] LOGGING_IN , took 0.0s",
+        "[hapoalim · cards] LOGGING_IN , took 0.0s",
+        "[hapoalim] LOGGING_IN , took 0.0s",
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("returns stable nonsecret login IDs with both successful and failed results", async () => {
@@ -214,7 +304,11 @@ describe("scraper runtime browser lifecycle", () => {
       },
     );
     expect(results).toEqual([
-      { companyId: "hapoalim", result: { success: true, accounts: [] } },
+      {
+        companyId: "hapoalim",
+        scrapedAt: expect.any(String),
+        result: { success: true, accounts: [] },
+      },
     ]);
     expect(createBrowser).toHaveBeenCalledWith("browser", undefined, false);
     expect(getAccountTransactions).toHaveBeenCalledWith(
